@@ -1,5 +1,7 @@
 # Créditos, origem e histórico
 
+[English](CREDITS.md) · **Português**
+
 Este documento registra de onde veio cada parte do projeto, as licenças
 envolvidas e como o sistema foi construído.
 
@@ -63,10 +65,12 @@ Tudo abaixo foi escrito para este projeto:
 | `src/controls.js` | Teclas do Doom, botões e seletores do Discord. |
 | `src/commands.js` | Definição do `/doom` e leitura do nome da fase (`E1M1`, `MAP01`). |
 | `src/handlers.js` | Tratamento de comandos, botões e menus. |
+| `src/i18n.js` | Textos do bot em inglês e português, escolhidos pelo idioma do Discord de cada usuário. |
 | `src/config.js`, `src/index.js`, `src/deploy-commands.js` | Configuração, inicialização e registro dos comandos. |
 | `scripts/fetch-freedoom.sh` | Baixa o Freedoom. |
 | `scripts/smoke-test.js`, `test/*.test.js` | Testes. |
-| `Dockerfile`, `README.md`, `.env.example` | Empacotamento e documentação. |
+| `Dockerfile`, `README.md`, `README.pt-BR.md`, `.env.example` | Empacotamento e documentação. |
+| `.github/workflows/ci.yml`, `eslint.config.js` | CI (lint, build do motor, testes, smoke test e build do Docker) e configuração do lint. |
 
 Esse código também fica sob **GPL-2.0-or-later**, por ser combinado com o
 motor do Doom.
@@ -106,3 +110,10 @@ pôr num bot, rodando nativo, sem gambiarra"*.
    gateway WebSocket do Discord. Deu para registrar o comando `/doom` pela
    API REST (daí o suporte a proxy com undici), mas o bot precisa rodar
    numa máquina própria ou numa VPS.
+8. **Preparação para open source.** Ainda em 2 de dezembro de 2026, o
+   projeto foi preparado para publicação:
+   código e comentários em inglês, bot bilíngue (inglês e português, pelo
+   idioma do Discord de cada usuário, com os comandos localizados), tratamento
+   de erros do cliente do Discord, ESLint, CI no GitHub Actions e README e
+   créditos nos dois idiomas. Os testes passaram a 14, com verificação de
+   traduções e de idioma.

@@ -1,42 +1,50 @@
 # doom-discord
 
-Bot de Discord que roda **o motor original do Doom**, compilado nativamente
-em C, e transmite o jogo como GIF animado com controles por botões.
+[![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
+[![License: GPL v2+](https://img.shields.io/badge/license-GPL--2.0--or--later-blue.svg)](LICENSE)
 
-Não há emulador, navegador, WebAssembly nem reimplementação. O código é o
-Doom lançado pela id Software (via [doomgeneric](https://github.com/ozkl/doomgeneric),
-baseado no Chocolate Doom), com um backend próprio de ~400 linhas em
-[`engine/doomgeneric_discord.c`](engine/doomgeneric_discord.c) que troca
-janela/teclado/relógio por um protocolo de pipes.
+**English** · [Português](README.pt-BR.md)
 
-## Como funciona
+A Discord bot that runs **the original Doom engine**, compiled natively in C,
+and streams the game as animated GIFs with button controls.
+
+There is no emulator, browser, WebAssembly or reimplementation. The code is
+the Doom released by id Software (via [doomgeneric](https://github.com/ozkl/doomgeneric),
+based on Chocolate Doom), plus a ~400-line backend in
+[`engine/doomgeneric_discord.c`](engine/doomgeneric_discord.c) that swaps the
+window, keyboard and clock for a pipe protocol.
+
+The bot speaks **English and Brazilian Portuguese**: each user gets replies,
+buttons and command names in the language of their Discord client.
+
+## How it works
 
 ```
-Discord ──botão──▶ bot (Node.js) ──"STEP 14 2 173"──▶ doom-engine (C nativo)
-        ◀──GIF───  gifenc       ◀──frames 8-bit + paleta──┘
+Discord ──button──▶ bot (Node.js) ──"STEP 14 2 173"──▶ doom-engine (native C)
+        ◀──GIF────  gifenc        ◀──8-bit frames + palette──┘
 ```
 
-- **Um processo nativo por jogador.** Cada partida é um `doom-engine` isolado,
-  com config e saves próprios em `data/players/<id-do-usuário>/<iwad>/`.
-- **Relógio virtual.** O jogo só anda quando alguém aperta um botão: "Frente"
-  segura a seta por 14 tics (0,4 s de jogo). Parado, o processo não gasta CPU.
-  O motor roda essas 0,4 s em ~20 ms.
-- **Cores exatas.** O Doom desenha em 256 cores com a paleta PLAYPAL, que é
-  exatamente o que um GIF suporta. Os frames saem do motor indexados e viram
-  GIF sem quantização, incluindo os flashes de dano e de coleta de itens.
-- **Tudo do jogo original funciona**: menus, salvar/carregar, cheats, automapa,
-  intermissões, finais, Quit Game.
+- **One native process per player.** Each game is an isolated `doom-engine`
+  with its own config and saves in `data/players/<user-id>/<iwad>/`.
+- **Virtual clock.** The game only moves when someone presses a button:
+  "Forward" holds the arrow key for 14 tics (0.4 s of game time). While idle,
+  the process uses no CPU. The engine runs those 0.4 s in about 20 ms.
+- **Exact colors.** Doom draws in 256 colors with the PLAYPAL palette, which
+  is exactly what a GIF supports. Frames leave the engine indexed and become
+  GIFs without quantization, damage and pickup flashes included.
+- **Everything from the original game works**: menus, save/load, cheats,
+  automap, intermissions, endings, Quit Game.
 
-## Requisitos
+## Requirements
 
-- Linux ou macOS com `cc`/`make` (gcc ou clang)
+- Linux or macOS with `cc`/`make` (gcc or clang)
 - Node.js 20.12+
-- Uma aplicação de bot no [Discord Developer Portal](https://discord.com/developers/applications)
+- A bot application in the [Discord Developer Portal](https://discord.com/developers/applications)
 
-## Instalação
+## Setup
 
 ```bash
-git clone --recursive <url-do-repo> doom-discord
+git clone --recursive https://github.com/<your-user>/doom-discord.git
 ```
 
 ```bash
@@ -51,9 +59,8 @@ npm ci && npm run build:engine && ./scripts/fetch-freedoom.sh
 cp .env.example .env
 ```
 
-Preencha `DISCORD_TOKEN` e `DISCORD_CLIENT_ID` no `.env`. Para testar num
-servidor específico com registro instantâneo dos comandos, preencha também
-`DISCORD_GUILD_ID`.
+Fill in `DISCORD_TOKEN` and `DISCORD_CLIENT_ID` in `.env`. To test in one
+server with instant command registration, also fill in `DISCORD_GUILD_ID`.
 
 ```bash
 npm run deploy-commands
@@ -63,90 +70,97 @@ npm run deploy-commands
 npm start
 ```
 
-Para convidar o bot, use no Developer Portal **OAuth2 → URL Generator** com os
-escopos `bot` e `applications.commands`. Ele só precisa das permissões
-*Send Messages*, *Embed Links* e *Attach Files*. Nenhum intent privilegiado é
-necessário.
+To invite the bot, use **OAuth2 → URL Generator** in the Developer Portal with
+the `bot` and `applications.commands` scopes. It only needs the *Send
+Messages*, *Embed Links* and *Attach Files* permissions. No privileged
+intents are required.
 
-### Com Docker
+### With Docker
 
 ```bash
 docker build -t doom-discord . && docker run -d --env-file .env -v doom-data:/app/data doom-discord
 ```
 
-O build compila o motor e baixa o Freedoom. Rode `npm run deploy-commands`
-uma vez a partir da sua máquina (ou dentro do container).
+The build compiles the engine and downloads Freedoom. Run
+`npm run deploy-commands` once from your machine (or inside the container).
 
 ## IWADs
 
-Por padrão o bot usa o **Freedoom** (Phase 1 e 2), livre e redistribuível
-(licença BSD). Para jogar o Doom original, coloque seus arquivos em `wads/`.
-Os reconhecidos são `doom1.wad` (shareware), `doom.wad`, `doom2.wad`, `tnt.wad`
-e `plutonia.wad`. Depois rode `npm run deploy-commands` de novo para eles
-aparecerem na opção `jogo`.
+By default the bot uses **Freedoom** (Phase 1 and 2), free and redistributable
+(BSD license). To play the original Doom, put your own files in `wads/`. The
+recognized ones are `doom1.wad` (shareware), `doom.wad`, `doom2.wad`,
+`tnt.wad` and `plutonia.wad`. Then run `npm run deploy-commands` again so they
+show up in the `game` option. Never commit commercial IWADs.
 
-## Comandos
+## Commands
 
-| Comando | O que faz |
-|---|---|
-| `/doom jogar` | Abre a tela título. Navegue com 🆗 Enter, 📋 Menu e as setas. |
-| `/doom jogar dificuldade:3 fase:E1M1` | Começa direto na fase (`MAP01` para Doom II). |
-| `/doom jogar publico:true` | Qualquer pessoa do canal pode controlar ("Discord plays Doom"). |
-| `/doom digitar texto:idkfa` | Digita texto no jogo: cheats, nome do save. |
-| `/doom sair` | Encerra sua partida. |
-| `/doom ajuda` | Mostra a ajuda. |
+| Command | pt-BR name | What it does |
+|---|---|---|
+| `/doom play` | `/doom jogar` | Opens the title screen. Navigate with 🆗 Enter, 📋 Menu and the arrows. |
+| `/doom play skill:3 map:E1M1` | `/doom jogar dificuldade:3 fase:E1M1` | Starts right away on that map (`MAP01` for Doom II). |
+| `/doom play public:true` | `/doom jogar publico:true` | Anyone in the channel can control it ("Discord plays Doom"). |
+| `/doom type text:idkfa` | `/doom digitar texto:idkfa` | Types text into the game: cheats, save names. |
+| `/doom quit` | `/doom sair` | Ends your game. |
+| `/doom help` | `/doom ajuda` | Shows the help. |
 
-Botões: girar, frente/trás, passos laterais, atirar, usar (portas/elevadores),
-correr, avançar atirando, Enter, Menu (Esc), Sim (Y), automapa e esperar. Há
-também um seletor de arma (1–7) e um seletor de **ritmo** (½×, 1×, 2× ou 4×),
-que define quanto tempo de jogo cada clique representa.
+Buttons: turn, forward/back, strafe, fire, use (doors/lifts), run, charge
+(forward + fire), Enter, Menu (Esc), Yes (Y), automap and wait. There is also
+a weapon selector (1–7) and a **pace** selector (½×, 1×, 2× or 4×), which sets
+how much game time each click covers.
 
-Partidas paradas por `IDLE_MINUTES` (padrão 10) são encerradas. Os saves feitos
-pelo menu continuam guardados.
+Games left idle for `IDLE_MINUTES` (default 10) are ended. Saves made from the
+menu are kept.
 
-## Configuração
+## Configuration
 
-Veja [`.env.example`](.env.example). Os principais ajustes:
+See [`.env.example`](.env.example). The main settings:
 
-- `GIF_SCALE`: 1 = 320×200 (GIFs de ~150 KiB), 2 = 640×400 (~300–600 KiB, padrão)
-- `FRAME_INTERVAL_TICS`: 1 frame a cada N tics. 2 dá ~17 fps.
-- `MAX_SESSIONS`: partidas simultâneas. Cada uma usa de ~10 a 30 MiB de RAM.
+- `GIF_SCALE`: 1 = 320×200 (~150 KiB GIFs), 2 = 640×400 (~300–600 KiB, default)
+- `FRAME_INTERVAL_TICS`: 1 frame every N tics. 2 gives ~17 fps, 1 gives 35 fps.
+- `MAX_SESSIONS`: simultaneous games. Each one uses about 10 to 30 MiB of RAM.
 
-## Desenvolvimento
+## Development
 
 ```bash
 npm test
 ```
 
-Roda os testes unitários e um teste de fluxo do bot com interações simuladas
-contra o motor real.
+Runs the unit tests and a bot flow test with simulated interactions against
+the real engine (skipped if the engine is not built or there is no IWAD).
+
+```bash
+npm run lint
+```
 
 ```bash
 npm run smoke
 ```
 
-Joga uma sequência de ações sem Discord e salva os GIFs em `out/`.
+Plays a sequence of actions without Discord and saves the GIFs to `out/`.
 
-### Protocolo do motor
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how to send changes, including how
+to add a language.
 
-`doom-engine -iwad <arquivo> [argumentos do Doom]` lê comandos de texto no
-stdin e responde em binário no stdout. As mensagens de log do Doom vão para o
-stderr.
+### Engine protocol
 
-- `STEP <tics> <intervalo> <teclas|->`: segura as teclas (códigos de
-  `doomkeys.h`, separados por vírgula) por `<tics>` e captura um frame a cada
-  `<intervalo>` tics.
-- `TYPE <tics> <texto>`: digita o texto e roda `<tics>`.
-- `QUIT`: encerra o processo.
+`doom-engine -iwad <file> [Doom arguments]` reads text commands from stdin and
+answers in binary on stdout. Doom's log messages go to stderr.
 
-A resposta é `"DGFR" u32:frames u16:largura u16:altura`. Depois vem, para cada
-frame, `u16:duração_ms`, a paleta (768 bytes RGB) e os pixels (largura×altura
-índices). Inteiros são little-endian. Ao iniciar, o motor envia uma resposta com a tela
-inicial.
+- `STEP <tics> <interval> <keys|->`: holds the keys (codes from
+  `doomkeys.h`, comma-separated) for `<tics>` and captures a frame every
+  `<interval>` tics.
+- `TYPE <tics> <text>`: types the text and runs `<tics>`.
+- `QUIT`: exits the process.
 
-## Licença
+The response is `"DGFR" u32:frames u16:width u16:height`. Then, for each
+frame, `u16:duration_ms`, the palette (768 RGB bytes) and the pixels
+(width×height indices). Integers are little-endian. On startup, the engine
+sends one response with the initial screen.
 
-GPL-2.0-or-later (origem de cada parte em [`CREDITOS.md`](CREDITOS.md)), a mesma do código-fonte do Doom e do doomgeneric (veja
-[`LICENSE`](LICENSE)). O Freedoom tem licença própria (BSD), em
-`wads/FREEDOOM-COPYING.txt` depois de baixado. DOOM é marca registrada da
-id Software. Este projeto não tem afiliação com a id Software.
+## License
+
+GPL-2.0-or-later, the same as the Doom source code and doomgeneric (see
+[`LICENSE`](LICENSE)). Where every part comes from is listed in
+[`CREDITS.md`](CREDITS.md). Freedoom has its own license (BSD), in
+`wads/FREEDOOM-COPYING.txt`. DOOM is a registered trademark of id Software.
+This project is not affiliated with id Software.

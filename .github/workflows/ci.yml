@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build:engine
+
+      - name: Cache Freedoom
+        uses: actions/cache@v4
+        with:
+          path: wads/*.wad
+          key: freedoom-0.13.0
+
+      - name: Download Freedoom
+        run: ls wads/freedoom1.wad wads/freedoom2.wad || ./scripts/fetch-freedoom.sh
+
+      - run: npm test
+      - run: npm run smoke
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - run: docker build -t doom-discord .

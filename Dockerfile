@@ -1,4 +1,4 @@
-# --- 1) Compila o motor nativo -------------------------------------------
+# --- 1) Build the native engine -------------------------------------------
 FROM debian:bookworm-slim AS engine
 RUN apt-get update && apt-get install -y --no-install-recommends build-essential \
     && rm -rf /var/lib/apt/lists/*
@@ -7,7 +7,7 @@ COPY vendor/doomgeneric vendor/doomgeneric
 COPY engine engine
 RUN make -C engine -j"$(nproc)"
 
-# --- 2) Baixa o Freedoom -------------------------------------------------
+# --- 2) Download Freedoom -------------------------------------------------
 FROM debian:bookworm-slim AS wads
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl unzip \
     && rm -rf /var/lib/apt/lists/*
@@ -24,7 +24,7 @@ RUN npm ci --omit=dev
 COPY src src
 COPY --from=engine /src/engine/build/doom-engine engine/build/doom-engine
 COPY --from=wads /src/wads wads
-# Para usar seus próprios IWADs (doom.wad, doom2.wad...), monte-os em /app/wads.
+# To use your own IWADs (doom.wad, doom2.wad...), mount them at /app/wads.
 RUN mkdir -p data && chown node:node data
 USER node
 VOLUME ["/app/data"]
