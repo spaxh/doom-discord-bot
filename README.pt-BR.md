@@ -41,11 +41,11 @@ Discord ──botão──▶ bot (Node.js) ──"STEP 14 2 173"──▶ doom-
 ## Instalação
 
 ```bash
-git clone --recursive https://github.com/<seu-usuario>/doom-discord.git
+git clone --recursive https://github.com/spaxh/doom-discord-bot.git
 ```
 
 ```bash
-cd doom-discord
+cd doom-discord-bot
 ```
 
 ```bash

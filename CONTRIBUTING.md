@@ -6,11 +6,11 @@ or Portuguese.
 ## Getting started
 
 ```bash
-git clone --recursive https://github.com/<your-user>/doom-discord.git
+git clone --recursive https://github.com/spaxh/doom-discord-bot.git
 ```
 
 ```bash
-cd doom-discord && npm ci && npm run build:engine && ./scripts/fetch-freedoom.sh
+cd doom-discord-bot && npm ci && npm run build:engine && ./scripts/fetch-freedoom.sh
 ```
 
 You don't need a Discord bot to work on most of the code: the tests and the
