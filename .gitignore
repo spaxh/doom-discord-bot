@@ -1,0 +1,7 @@
+node_modules/
+engine/build/
+data/
+out/
+.env
+wads/*.wad
+wads/*.WAD

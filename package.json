@@ -1,0 +1,22 @@
+{
+  "name": "doom-discord",
+  "version": "1.0.0",
+  "description": "Bot de Discord que roda o motor original do Doom nativamente (doomgeneric) e transmite os frames como GIF.",
+  "type": "module",
+  "main": "src/index.js",
+  "license": "GPL-2.0-or-later",
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "build:engine": "make -C engine",
+    "deploy-commands": "node src/deploy-commands.js",
+    "start": "node src/index.js",
+    "smoke": "node scripts/smoke-test.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "discord.js": "^14.28.1",
+    "gifenc": "^1.0.3"
+  }
+}
