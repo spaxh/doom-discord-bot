@@ -3,6 +3,7 @@
 //   sem DISCORD_GUILD_ID      -> registra globalmente (pode levar até 1h)
 
 import { REST, Routes } from 'discord.js';
+import { EnvHttpProxyAgent } from 'undici';
 import { buildCommands } from './commands.js';
 import { config, listIwads } from './config.js';
 
@@ -18,6 +19,10 @@ if (iwads.length === 0) {
 
 const body = buildCommands(iwads).map((c) => c.toJSON());
 const rest = new REST().setToken(config.token);
+// Respeita HTTPS_PROXY/HTTP_PROXY/NO_PROXY quando definidos.
+if (process.env.HTTPS_PROXY || process.env.https_proxy || process.env.HTTP_PROXY) {
+  rest.setAgent(new EnvHttpProxyAgent());
+}
 const route = config.guildId
   ? Routes.applicationGuildCommands(config.clientId, config.guildId)
   : Routes.applicationCommands(config.clientId);
