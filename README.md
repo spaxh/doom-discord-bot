@@ -146,7 +146,7 @@ inicial.
 
 ## Licença
 
-GPL-2.0-or-later, a mesma do código-fonte do Doom e do doomgeneric (veja
+GPL-2.0-or-later (origem de cada parte em [`CREDITOS.md`](CREDITOS.md)), a mesma do código-fonte do Doom e do doomgeneric (veja
 [`LICENSE`](LICENSE)). O Freedoom tem licença própria (BSD), em
 `wads/FREEDOOM-COPYING.txt` depois de baixado. DOOM é marca registrada da
 id Software. Este projeto não tem afiliação com a id Software.
