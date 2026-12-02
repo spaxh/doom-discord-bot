@@ -1,11 +1,17 @@
-// Gerência das partidas: um processo nativo do motor por jogador.
+// Game management: one native engine process per player.
 
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { DoomEngine } from './engine.js';
 import { encodeGif } from './gif.js';
 
-export class SessionLimitError extends Error {}
+export class SessionLimitError extends Error {
+  constructor(max) {
+    super(`limit of ${max} simultaneous games reached`);
+    this.name = 'SessionLimitError';
+    this.max = max;
+  }
+}
 
 export class Session {
   constructor({ id, owner, iwad, isPublic, engine }) {
@@ -25,8 +31,8 @@ export class Session {
   }
 
   /**
-   * Executa uma operação no motor com exclusão mútua.
-   * Retorna null se já houver uma operação em andamento (clique ignorado).
+   * Runs an engine operation with mutual exclusion.
+   * Returns null if another operation is already running (click ignored).
    */
   async run(op) {
     if (this.busy || this.ended) return null;
@@ -74,24 +80,22 @@ export class SessionManager {
   }
 
   /**
-   * Cria uma partida (encerrando a anterior do mesmo jogador) e devolve
-   * { session, gif } com a tela inicial.
+   * Creates a game (ending the player's previous one) and returns
+   * { session, gif } with the initial screen.
    */
   async create({ owner, iwad, isPublic = false, skill = null, warp = null }) {
     const previous = this.getByOwner(owner.id);
-    if (previous) this.end(previous, 'substituída por uma nova partida');
+    if (previous) this.end(previous, 'replaced by a new game');
 
     if (this.size >= this.opts.maxSessions) {
-      throw new SessionLimitError(
-        `limite de ${this.opts.maxSessions} partidas simultâneas atingido`,
-      );
+      throw new SessionLimitError(this.opts.maxSessions);
     }
 
     const args = [];
     if (skill) args.push('-skill', String(skill));
     if (warp) args.push('-warp', ...warp.map(String));
 
-    // Config e saves ficam por usuário e por IWAD.
+    // Config and saves are kept per user and per IWAD.
     const cwd = path.join(this.opts.dataDir, 'players', owner.id, iwad.file.toLowerCase());
     const engine = new DoomEngine({ binary: this.opts.engineBinary, iwad: iwad.path, cwd, args });
 
@@ -100,13 +104,13 @@ export class SessionManager {
     this.byId.set(id, session);
     this.byOwner.set(owner.id, id);
 
-    engine.on('exit', () => this.end(session, 'o jogo foi encerrado'));
+    engine.on('exit', () => this.end(session, 'the game exited'));
 
     try {
       const first = await engine.start();
       return { session, gif: this.render(first) };
     } catch (err) {
-      this.end(session, 'falha ao iniciar');
+      this.end(session, 'failed to start');
       err.stderr = engine.stderrTail;
       throw err;
     }
@@ -116,7 +120,7 @@ export class SessionManager {
     return encodeGif(response, { scale: this.opts.gifScale });
   }
 
-  /** Roda uma ação na partida; null = clique ignorado (partida ocupada). */
+  /** Runs an action in the game; null = click ignored (game busy). */
   async step(session, { keys, tics }) {
     const res = await session.run((engine) =>
       engine.step(keys, tics, this.opts.frameIntervalTics),
@@ -129,7 +133,7 @@ export class SessionManager {
     return res && this.render(res);
   }
 
-  end(session, reason = 'encerrada') {
+  end(session, reason = 'ended') {
     if (session.ended) return;
     session.ended = true;
     this.byId.delete(session.id);
@@ -140,7 +144,7 @@ export class SessionManager {
     this.opts.onEnd?.(session, reason);
   }
 
-  endAll(reason = 'o bot está desligando') {
+  endAll(reason = 'the bot is shutting down') {
     for (const s of [...this.byId.values()]) this.end(s, reason);
     clearInterval(this.sweeper);
   }
@@ -149,7 +153,7 @@ export class SessionManager {
     const now = Date.now();
     for (const s of [...this.byId.values()]) {
       if (!s.busy && now - s.lastActivity > this.opts.idleMs) {
-        this.end(s, 'inatividade');
+        this.end(s, 'idle');
       }
     }
   }

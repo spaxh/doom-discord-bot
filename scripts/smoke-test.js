@@ -1,5 +1,5 @@
-// Teste de ponta a ponta sem Discord: inicia o motor nativo, joga um pouco
-// e salva os GIFs em out/ para conferência visual.
+// End-to-end test without Discord: starts the native engine, plays a bit
+// and saves the GIFs to out/ for visual inspection.
 //   node scripts/smoke-test.js [iwad]
 
 import { mkdir, rm, writeFile } from 'node:fs/promises';
@@ -11,11 +11,11 @@ import { SessionManager } from '../src/sessions.js';
 
 const iwads = listIwads();
 const iwad = iwads.find((w) => w.file === process.argv[2]) ?? iwads[0];
-if (!iwad) throw new Error(`nenhum IWAD em ${config.wadDir}`);
+if (!iwad) throw new Error(`no IWAD in ${config.wadDir}`);
 
-// Valida que os payloads do Discord montam sem erro.
+// Checks that the Discord payloads build without errors.
 buildCommands(iwads).forEach((c) => c.toJSON());
-buildComponents('teste', 'normal').forEach((r) => r.toJSON());
+buildComponents('test', 'normal').forEach((r) => r.toJSON());
 
 const outDir = path.resolve('out');
 const dataDir = path.join(outDir, 'data');
@@ -39,7 +39,7 @@ const { session, gif } = await manager.create({
   skill: 3,
   warp,
 });
-await writeFile(path.join(outDir, '00-inicio.gif'), gif);
+await writeFile(path.join(outDir, '00-start.gif'), gif);
 
 const plan = [
   ['fwd'], ['turn_l'], ['fire'], ['run'], ['turn_r'], ['use'], ['fire_fwd'],
@@ -59,5 +59,5 @@ for (const [name, value] of plan) {
 const cheat = await manager.type(session, 'iddqd');
 await writeFile(path.join(outDir, `${String(n).padStart(2, '0')}-iddqd.gif`), cheat);
 
-manager.endAll('fim do teste');
-console.log(`OK: ${iwad.file}, ${n} GIFs em ${outDir} (${(performance.now() - t0).toFixed(0)} ms no total)`);
+manager.endAll('end of test');
+console.log(`OK: ${iwad.file}, ${n} GIFs in ${outDir} (${(performance.now() - t0).toFixed(0)} ms total)`);

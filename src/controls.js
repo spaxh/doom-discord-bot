@@ -1,6 +1,7 @@
-// Controles: códigos de tecla do Doom (doomkeys.h) e botões do Discord.
+// Controls: Doom key codes (doomkeys.h) and the Discord buttons/menus.
 
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder } from 'discord.js';
+import { t } from './i18n.js';
 
 export const KEY = Object.freeze({
   RIGHT: 0xae,
@@ -20,76 +21,71 @@ export const KEY = Object.freeze({
 });
 
 /**
- * Cada ação = teclas seguradas + duração base em tics (35 tics = 1 s).
- * A duração é multiplicada pelo "ritmo" escolhido na sessão.
+ * Each action = keys held + base duration in tics (35 tics = 1 s).
+ * The duration is multiplied by the session's pace, except for `fixed`
+ * actions (menu keys), which must stay short to register as one press.
  */
 export const ACTIONS = Object.freeze({
-  turn_l: { label: 'Girar', emoji: '↩️', keys: [KEY.LEFT], tics: 10 },
-  fwd: { label: 'Frente', emoji: '⬆️', keys: [KEY.UP], tics: 14 },
-  turn_r: { label: 'Girar', emoji: '↪️', keys: [KEY.RIGHT], tics: 10 },
-  fire: { label: 'Atirar', emoji: '🔫', keys: [KEY.FIRE], tics: 12, style: ButtonStyle.Danger },
-  use: { label: 'Usar', emoji: '🚪', keys: [KEY.USE], tics: 8, style: ButtonStyle.Success },
+  turn_l: { emoji: '↩️', keys: [KEY.LEFT], tics: 10 },
+  fwd: { emoji: '⬆️', keys: [KEY.UP], tics: 14 },
+  turn_r: { emoji: '↪️', keys: [KEY.RIGHT], tics: 10 },
+  fire: { emoji: '🔫', keys: [KEY.FIRE], tics: 12, style: ButtonStyle.Danger },
+  use: { emoji: '🚪', keys: [KEY.USE], tics: 8, style: ButtonStyle.Success },
 
-  strafe_l: { label: 'Lateral', emoji: '⬅️', keys: [KEY.STRAFE_L], tics: 12 },
-  back: { label: 'Trás', emoji: '⬇️', keys: [KEY.DOWN], tics: 12 },
-  strafe_r: { label: 'Lateral', emoji: '➡️', keys: [KEY.STRAFE_R], tics: 12 },
-  run: { label: 'Correr', emoji: '⏩', keys: [KEY.RSHIFT, KEY.UP], tics: 18 },
-  fire_fwd: { label: 'Avançar atirando', emoji: '💥', keys: [KEY.UP, KEY.FIRE], tics: 14, style: ButtonStyle.Danger },
+  strafe_l: { emoji: '⬅️', keys: [KEY.STRAFE_L], tics: 12 },
+  back: { emoji: '⬇️', keys: [KEY.DOWN], tics: 12 },
+  strafe_r: { emoji: '➡️', keys: [KEY.STRAFE_R], tics: 12 },
+  run: { emoji: '⏩', keys: [KEY.RSHIFT, KEY.UP], tics: 18 },
+  fire_fwd: { emoji: '💥', keys: [KEY.UP, KEY.FIRE], tics: 14, style: ButtonStyle.Danger },
 
-  enter: { label: 'Enter', emoji: '🆗', keys: [KEY.ENTER], tics: 4, style: ButtonStyle.Secondary, fixed: true },
-  esc: { label: 'Menu', emoji: '📋', keys: [KEY.ESCAPE], tics: 4, style: ButtonStyle.Secondary, fixed: true },
-  yes: { label: 'Sim (Y)', emoji: '👍', keys: [KEY.Y], tics: 4, style: ButtonStyle.Secondary, fixed: true },
-  map: { label: 'Mapa', emoji: '🗺️', keys: [KEY.TAB], tics: 4, style: ButtonStyle.Secondary, fixed: true },
-  wait: { label: 'Esperar', emoji: '⏳', keys: [], tics: 18, style: ButtonStyle.Secondary },
+  enter: { emoji: '🆗', keys: [KEY.ENTER], tics: 4, style: ButtonStyle.Secondary, fixed: true },
+  esc: { emoji: '📋', keys: [KEY.ESCAPE], tics: 4, style: ButtonStyle.Secondary, fixed: true },
+  yes: { emoji: '👍', keys: [KEY.Y], tics: 4, style: ButtonStyle.Secondary, fixed: true },
+  map: { emoji: '🗺️', keys: [KEY.TAB], tics: 4, style: ButtonStyle.Secondary, fixed: true },
+  wait: { emoji: '⏳', keys: [], tics: 18, style: ButtonStyle.Secondary },
 });
 
-// Armas: teclas '1'..'7' do Doom.
-export const WEAPONS = [
-  { value: '1', label: '1 · Punho / Motosserra' },
-  { value: '2', label: '2 · Pistola' },
-  { value: '3', label: '3 · Escopeta' },
-  { value: '4', label: '4 · Metralhadora' },
-  { value: '5', label: '5 · Lança-mísseis' },
-  { value: '6', label: '6 · Arma de plasma' },
-  { value: '7', label: '7 · BFG' },
-];
+// Weapons: Doom keys '1'..'7'.
+export const WEAPONS = ['1', '2', '3', '4', '5', '6', '7'];
 
 export const PACES = Object.freeze({
-  curto: { label: 'Ritmo: curto (½×)', factor: 0.5 },
-  normal: { label: 'Ritmo: normal (1×)', factor: 1 },
-  longo: { label: 'Ritmo: longo (2×)', factor: 2 },
-  muito_longo: { label: 'Ritmo: muito longo (4×)', factor: 4 },
+  short: { factor: 0.5 },
+  normal: { factor: 1 },
+  long: { factor: 2 },
+  very_long: { factor: 4 },
 });
 
-/** Resolve uma ação de botão em { keys, tics }. */
+export const paceLabel = (pace, locale) => t(locale, `pace.${pace}`);
+
+/** Resolves a button action into { keys, tics }. */
 export function resolveAction(name, pace = 'normal') {
-  const action = ACTIONS[name];
+  const action = Object.hasOwn(ACTIONS, name) ? ACTIONS[name] : null;
   if (!action) return null;
   const factor = action.fixed ? 1 : (PACES[pace]?.factor ?? 1);
   return { keys: action.keys, tics: Math.max(1, Math.round(action.tics * factor)) };
 }
 
 export function weaponAction(value) {
-  if (!/^[1-7]$/.test(value)) return null;
+  if (!WEAPONS.includes(value)) return null;
   return { keys: [value.charCodeAt(0)], tics: 12 };
 }
 
-// custom_id: doom:<sessão>:<tipo>:<valor>  (máx. 100 caracteres no Discord)
+// custom_id: doom:<session>:<type>:<value>  (Discord allows up to 100 chars)
 export function customId(sessionId, type, value = '') {
   return `doom:${sessionId}:${type}:${value}`;
 }
 
 export function parseCustomId(id) {
-  const [prefix, sessionId, type, value] = id.split(':');
+  const [prefix, sessionId, type, value] = String(id).split(':');
   if (prefix !== 'doom' || !sessionId || !type) return null;
   return { sessionId, type, value };
 }
 
-function button(sessionId, name, disabled) {
+function button(sessionId, name, disabled, locale) {
   const a = ACTIONS[name];
   const b = new ButtonBuilder()
     .setCustomId(customId(sessionId, 'a', name))
-    .setLabel(a.label)
+    .setLabel(t(locale, `action.${name}`))
     .setStyle(a.style ?? ButtonStyle.Primary)
     .setDisabled(disabled);
   if (a.emoji) b.setEmoji(a.emoji);
@@ -102,19 +98,19 @@ const LAYOUT = [
   ['enter', 'esc', 'yes', 'map', 'wait'],
 ];
 
-/** Monta as 5 linhas de componentes da mensagem do jogo. */
-export function buildComponents(sessionId, pace = 'normal', { disabled = false } = {}) {
+/** Builds the 5 component rows of a game message. */
+export function buildComponents(sessionId, pace = 'normal', { disabled = false, locale } = {}) {
   const rows = LAYOUT.map((names) =>
-    new ActionRowBuilder().addComponents(names.map((n) => button(sessionId, n, disabled))),
+    new ActionRowBuilder().addComponents(names.map((n) => button(sessionId, n, disabled, locale))),
   );
 
   rows.push(
     new ActionRowBuilder().addComponents(
       new StringSelectMenuBuilder()
         .setCustomId(customId(sessionId, 'weapon'))
-        .setPlaceholder('🔧 Trocar de arma')
+        .setPlaceholder(t(locale, 'weaponPlaceholder'))
         .setDisabled(disabled)
-        .addOptions(WEAPONS),
+        .addOptions(WEAPONS.map((value) => ({ value, label: t(locale, `weapon.${value}`) }))),
     ),
   );
 
@@ -124,9 +120,9 @@ export function buildComponents(sessionId, pace = 'normal', { disabled = false }
         .setCustomId(customId(sessionId, 'pace'))
         .setDisabled(disabled)
         .addOptions(
-          Object.entries(PACES).map(([value, p]) => ({
+          Object.keys(PACES).map((value) => ({
             value,
-            label: p.label,
+            label: paceLabel(value, locale),
             default: value === pace,
           })),
         ),

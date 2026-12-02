@@ -1,4 +1,4 @@
-# Compila o motor do Doom (doomgeneric) com o backend headless do bot.
+# Builds the Doom engine (doomgeneric) with the bot's headless backend.
 #   make            -> engine/build/doom-engine
 #   make clean
 

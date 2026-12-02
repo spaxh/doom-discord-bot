@@ -1,5 +1,5 @@
-// Testa o fluxo do bot com interações simuladas e o motor nativo real.
-// É pulado se o motor ainda não foi compilado ou não houver IWAD.
+// Tests the bot flow with simulated interactions against the real native engine.
+// Skipped when the engine is not built yet or there is no IWAD.
 
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
@@ -27,11 +27,12 @@ after(async () => {
   await rm(dataDir, { recursive: true, force: true });
 });
 
-function fake(kind, { user = 'u1', sub, options = {}, id, values } = {}) {
+function fake(kind, { user = 'u1', sub, options = {}, id, values, locale = 'pt-BR' } = {}) {
   const calls = [];
   const it = {
     calls,
     user: { id: user, username: user, displayName: user },
+    locale,
     deferred: false,
     replied: false,
     commandName: 'doom',
@@ -63,8 +64,8 @@ function fake(kind, { user = 'u1', sub, options = {}, id, values } = {}) {
 const last = (it) => it.calls[it.calls.length - 1];
 const gifOf = (payload) => payload.files[0].attachment;
 
-test('fluxo completo: jogar, botões, permissões, cheat, sair', { skip: !ready }, async () => {
-  const start = fake('command', { sub: 'jogar', options: { dificuldade: 3, fase: 'E1M1' } });
+test('full flow: play, buttons, permissions, cheat, quit', { skip: !ready }, async () => {
+  const start = fake('command', { sub: 'play', options: { skill: 3, map: 'E1M1' } });
   await handleInteraction(sessions, start);
   const [method, msg] = last(start);
   assert.equal(method, 'editReply');
@@ -84,19 +85,23 @@ test('fluxo completo: jogar, botões, permissões, cheat, sair', { skip: !ready 
   assert.equal(last(intruder)[0], 'reply');
   assert.match(last(intruder)[1].content, /Só <@u1>/);
 
-  const pace = fake('select', { id: customId(session.id, 'pace'), values: ['longo'] });
+  const intruderEn = fake('button', { user: 'u2', locale: 'en-US', id: customId(session.id, 'a', 'fire') });
+  await handleInteraction(sessions, intruderEn);
+  assert.match(last(intruderEn)[1].content, /Only <@u1>/);
+
+  const pace = fake('select', { id: customId(session.id, 'pace'), values: ['long'] });
   await handleInteraction(sessions, pace);
-  assert.equal(session.pace, 'longo');
+  assert.equal(session.pace, 'long');
 
   const weapon = fake('select', { id: customId(session.id, 'weapon'), values: ['1'] });
   await handleInteraction(sessions, weapon);
   assert.equal(last(weapon)[0], 'editReply');
 
-  const cheat = fake('command', { sub: 'digitar', options: { texto: 'idkfa' } });
+  const cheat = fake('command', { sub: 'type', options: { text: 'idkfa' } });
   await handleInteraction(sessions, cheat);
   assert.equal(last(cheat)[0], 'editReply');
 
-  const quit = fake('command', { sub: 'sair' });
+  const quit = fake('command', { sub: 'quit' });
   await handleInteraction(sessions, quit);
   assert.equal(sessions.getByOwner('u1'), null);
 
@@ -106,23 +111,21 @@ test('fluxo completo: jogar, botões, permissões, cheat, sair', { skip: !ready 
   assert.match(last(stale)[1].content, /encerrada/);
 });
 
-test('fase inválida é recusada sem iniciar o motor', { skip: !ready }, async () => {
-  const it = fake('command', { user: 'u3', sub: 'jogar', options: { fase: 'MAP99' } });
+test('an invalid map is refused without starting the engine', { skip: !ready }, async () => {
+  const it = fake('command', { user: 'u3', sub: 'play', options: { map: 'MAP99' } });
   await handleInteraction(sessions, it);
   assert.equal(last(it)[0], 'reply');
   assert.match(last(it)[1].content, /Fase inválida/);
   assert.equal(sessions.getByOwner('u3'), null);
 });
 
-test('sair do jogo pelo menu encerra a sessão', { skip: !ready }, async () => {
-  const start = fake('command', { user: 'u4', sub: 'jogar' });
+test('quitting from the game menu ends the session', { skip: !ready }, async () => {
+  const start = fake('command', { user: 'u4', sub: 'play' });
   await handleInteraction(sessions, start);
   const s = sessions.getByOwner('u4');
-  // Menu -> sobe até "Quit Game" -> Enter -> confirma com Y
-  const seq = [['esc'], ['fwd'], ['enter'], ['yes']];
-  for (const [name] of seq) {
-    const key = name === 'fwd' ? 'fwd' : name;
-    await handleInteraction(sessions, fake('button', { user: 'u4', id: customId(s.id, 'a', key) }));
+  // Menu -> up to "Quit Game" -> Enter -> confirm with Y
+  for (const name of ['esc', 'fwd', 'enter', 'yes']) {
+    await handleInteraction(sessions, fake('button', { user: 'u4', id: customId(s.id, 'a', name) }));
   }
   await new Promise((r) => setTimeout(r, 300));
   assert.equal(s.ended, true);

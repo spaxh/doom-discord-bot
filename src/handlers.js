@@ -1,65 +1,51 @@
-// Tratamento das interações do Discord (comandos, botões e menus).
+// Discord interaction handling (commands, buttons and menus).
+// Every reply is in the language of the user who triggered it (see i18n.js).
 
-import {
-  AttachmentBuilder,
-  EmbedBuilder,
-  MessageFlags,
-} from 'discord.js';
+import { AttachmentBuilder, EmbedBuilder, MessageFlags } from 'discord.js';
 import { parseWarp, SKILLS } from './commands.js';
 import { listIwads } from './config.js';
 import {
   buildComponents,
   PACES,
+  paceLabel,
   parseCustomId,
   resolveAction,
   weaponAction,
 } from './controls.js';
 import { EngineExitedError } from './engine.js';
+import { t } from './i18n.js';
 import { SessionLimitError } from './sessions.js';
 
-const HELP = [
-  '**Como jogar**',
-  '• `/doom jogar` abre a tela título. Use **🆗 Enter**, **📋 Menu** e as setas para navegar.',
-  '• `/doom jogar dificuldade:3 fase:E1M1` começa direto na fase.',
-  '• Cada botão segura a tecla por um instante e o bot responde com um GIF do que aconteceu.',
-  '• O seletor de **ritmo** muda quanto tempo cada ação dura.',
-  '• `/doom digitar texto:iddqd` digita cheats ou nomes de save.',
-  '• Salvar/carregar funciona pelo menu do jogo; os saves ficam guardados por jogador.',
-  '• `publico:true` deixa qualquer pessoa do canal controlar a partida.',
-].join('\n');
-
-function gameMessage(session, gif, note) {
-  const mode = session.isPublic ? 'partida pública' : 'partida privada';
+function gameMessage(session, gif, locale, note) {
+  const mode = t(locale, session.isPublic ? 'publicGame' : 'privateGame');
   const embed = new EmbedBuilder()
     .setColor(0xb71c1c)
     .setTitle(session.iwad.name)
     .setImage('attachment://doom.gif')
-    .setFooter({
-      text: `${session.owner.name} · ${mode} · ${PACES[session.pace].label}`,
-    });
+    .setFooter({ text: `${session.owner.name} · ${mode} · ${paceLabel(session.pace, locale)}` });
   if (note) embed.setDescription(note);
 
   return {
     embeds: [embed],
     files: [new AttachmentBuilder(gif, { name: 'doom.gif' })],
     attachments: [],
-    components: buildComponents(session.id, session.pace),
+    components: buildComponents(session.id, session.pace, { locale }),
   };
 }
 
-function endedMessage(sessionId, text = '⏹️ Partida encerrada. Use `/doom jogar` para começar outra.') {
+function endedMessage(sessionId, locale, text = t(locale, 'ended')) {
   return {
     content: text,
-    components: buildComponents(sessionId, 'normal', { disabled: true }),
+    components: buildComponents(sessionId, 'normal', { disabled: true, locale }),
   };
 }
 
 const ephemeral = (content) => ({ content, flags: MessageFlags.Ephemeral });
 
-function describeError(err) {
-  if (err instanceof SessionLimitError) return `⚠️ ${err.message}. Tente de novo mais tarde.`;
-  if (err instanceof EngineExitedError) return '⏹️ O jogo foi encerrado.';
-  return '💥 Algo deu errado ao rodar o jogo.';
+function describeError(err, locale) {
+  if (err instanceof SessionLimitError) return t(locale, 'sessionLimit', { max: err.max });
+  if (err instanceof EngineExitedError) return t(locale, 'engineExited');
+  return t(locale, 'genericError');
 }
 
 // ---------------------------------------------------------------------------
@@ -68,58 +54,59 @@ function describeError(err) {
 async function handleCommand(sessions, interaction) {
   if (interaction.commandName !== 'doom') return;
   const sub = interaction.options.getSubcommand();
-  const user = interaction.user;
+  const { user, locale } = interaction;
 
-  if (sub === 'ajuda') {
-    return interaction.reply(ephemeral(HELP));
+  if (sub === 'help') {
+    return interaction.reply(ephemeral(t(locale, 'help')));
   }
 
-  if (sub === 'sair') {
+  if (sub === 'quit') {
     const s = sessions.getByOwner(user.id);
-    if (!s) return interaction.reply(ephemeral('Você não tem nenhuma partida aberta.'));
-    sessions.end(s, 'encerrada pelo jogador');
-    return interaction.reply(ephemeral('⏹️ Partida encerrada.'));
+    if (!s) return interaction.reply(ephemeral(t(locale, 'noSession')));
+    sessions.end(s, 'ended by the player');
+    return interaction.reply(ephemeral(t(locale, 'endedShort')));
   }
 
-  if (sub === 'digitar') {
+  if (sub === 'type') {
     const s = sessions.getByOwner(user.id);
-    if (!s) return interaction.reply(ephemeral('Você não tem nenhuma partida aberta.'));
-    if (s.busy) return interaction.reply(ephemeral('⏳ O jogo ainda está processando, tente de novo.'));
+    if (!s) return interaction.reply(ephemeral(t(locale, 'noSession')));
+    if (s.busy) return interaction.reply(ephemeral(t(locale, 'busy')));
     await interaction.deferReply();
-    const gif = await sessions.type(s, interaction.options.getString('texto', true));
-    if (!gif) return interaction.editReply('⏳ O jogo estava ocupado, tente de novo.');
-    return interaction.editReply(gameMessage(s, gif));
+    const gif = await sessions.type(s, interaction.options.getString('text', true));
+    if (!gif) return interaction.editReply(t(locale, 'busyAfter'));
+    return interaction.editReply(gameMessage(s, gif, locale));
   }
 
-  if (sub === 'jogar') {
+  if (sub === 'play') {
     const iwads = listIwads();
-    const file = interaction.options.getString('jogo') ?? iwads[0].file;
+    if (iwads.length === 0) return interaction.reply(ephemeral(t(locale, 'noIwads')));
+    const file = interaction.options.getString('game') ?? iwads[0].file;
     const iwad = iwads.find((w) => w.file === file);
-    if (!iwad) return interaction.reply(ephemeral(`IWAD \`${file}\` não está disponível.`));
+    if (!iwad) return interaction.reply(ephemeral(t(locale, 'iwadMissing', { file })));
 
-    const faseText = interaction.options.getString('fase');
-    const warp = parseWarp(faseText, iwad.file);
-    if (faseText && !warp) {
-      return interaction.reply(ephemeral(`Fase inválida: \`${faseText}\`. Exemplos: E1M1, MAP01.`));
+    const mapText = interaction.options.getString('map');
+    const warp = parseWarp(mapText, iwad.file);
+    if (mapText && !warp) {
+      return interaction.reply(ephemeral(t(locale, 'invalidMap', { text: mapText })));
     }
-    let skill = interaction.options.getInteger('dificuldade');
+    let skill = interaction.options.getInteger('skill');
     if (warp && !skill) skill = 3;
 
     await interaction.deferReply();
     const { session, gif } = await sessions.create({
       owner: { id: user.id, name: user.displayName ?? user.username },
       iwad,
-      isPublic: interaction.options.getBoolean('publico') ?? false,
+      isPublic: interaction.options.getBoolean('public') ?? false,
       skill,
-      // -skill sozinho não pula o menu: o Doom precisa de -warp para isso.
+      // -skill alone does not skip the menu: Doom needs -warp for that.
       warp: warp ?? (skill ? firstMap(iwad.file) : null),
     });
-    console.log(`[sessão ${session.id}] ${user.username} iniciou ${iwad.file}`);
+    console.log(`[session ${session.id}] ${user.username} started ${iwad.file}`);
 
     const note = skill
-      ? `Dificuldade: ${SKILLS[skill - 1].name}`
-      : 'Use 🆗 **Enter** para abrir o menu e começar um novo jogo.';
-    return interaction.editReply(gameMessage(session, gif, note));
+      ? t(locale, 'skillNote', { skill: SKILLS[skill - 1].name })
+      : t(locale, 'titleNote');
+    return interaction.editReply(gameMessage(session, gif, locale, note));
   }
 }
 
@@ -128,26 +115,25 @@ function firstMap(file) {
 }
 
 // ---------------------------------------------------------------------------
-// Botões e menus
+// Buttons and menus
 
 async function handleComponent(sessions, interaction) {
   const parsed = parseCustomId(interaction.customId);
   if (!parsed) return;
+  const { locale } = interaction;
 
   const session = sessions.get(parsed.sessionId);
   if (!session) {
-    return interaction.update(endedMessage(parsed.sessionId));
+    return interaction.update(endedMessage(parsed.sessionId, locale));
   }
   if (!session.canControl(interaction.user.id)) {
-    return interaction.reply(
-      ephemeral(`🎮 Só <@${session.owner.id}> controla esta partida. Use \`/doom jogar\` para começar a sua.`),
-    );
+    return interaction.reply(ephemeral(t(locale, 'onlyOwner', { owner: session.owner.id })));
   }
 
   if (parsed.type === 'pace') {
     const value = interaction.values[0];
-    if (PACES[value]) session.pace = value;
-    return interaction.update({ components: buildComponents(session.id, session.pace) });
+    if (Object.hasOwn(PACES, value)) session.pace = value;
+    return interaction.update({ components: buildComponents(session.id, session.pace, { locale }) });
   }
 
   let action = null;
@@ -157,12 +143,13 @@ async function handleComponent(sessions, interaction) {
 
   await interaction.deferUpdate();
   const gif = await sessions.step(session, action);
-  if (!gif) return; // clique durante outra ação: ignorado
-  return interaction.editReply(gameMessage(session, gif));
+  if (!gif) return; // clicked while another action was running: ignored
+  return interaction.editReply(gameMessage(session, gif, locale));
 }
 
-/** Trata qualquer interação; erros viram mensagens amigáveis. */
+/** Handles any interaction; errors become friendly messages. */
 export async function handleInteraction(sessions, interaction) {
+  const { locale } = interaction;
   try {
     if (interaction.isChatInputCommand()) await handleCommand(sessions, interaction);
     else if (interaction.isButton() || interaction.isStringSelectMenu()) {
@@ -170,20 +157,23 @@ export async function handleInteraction(sessions, interaction) {
     }
   } catch (err) {
     if (!(err instanceof EngineExitedError || err instanceof SessionLimitError)) {
-      console.error('Erro ao tratar interação:', err, err.stderr ?? '');
+      console.error('Error handling interaction:', err, err.stderr ?? '');
     }
-    const text = describeError(err);
+    const text = describeError(err, locale);
     try {
       if (interaction.isMessageComponent() && (interaction.deferred || interaction.replied)) {
         const id = parseCustomId(interaction.customId)?.sessionId ?? 'x';
-        await interaction.editReply({ ...endedMessage(id, text), embeds: interaction.message.embeds });
+        await interaction.editReply({
+          ...endedMessage(id, locale, text),
+          embeds: interaction.message.embeds,
+        });
       } else if (interaction.deferred || interaction.replied) {
         await interaction.editReply({ content: text, embeds: [], files: [], components: [] });
       } else if (interaction.isRepliable()) {
         await interaction.reply(ephemeral(text));
       }
     } catch (replyErr) {
-      console.error('Falha ao responder com erro:', replyErr.message);
+      console.error('Failed to send the error reply:', replyErr.message);
     }
   }
 }

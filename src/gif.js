@@ -1,12 +1,12 @@
-// Converte frames do motor (8 bits + paleta do próprio Doom) em GIF.
-// O Doom já trabalha com 256 cores, então não há quantização: as cores
-// do GIF são exatamente as da PLAYPAL do jogo.
+// Turns engine frames (8-bit + Doom's own palette) into a GIF.
+// Doom already works in 256 colors, so there is no quantization: the GIF
+// colors are exactly the game's PLAYPAL.
 
 import gifenc from 'gifenc';
 
 const { GIFEncoder } = gifenc;
 
-// Navegadores e o Discord tratam atrasos < 20 ms como 100 ms.
+// Browsers and Discord treat delays under 20 ms as 100 ms.
 const MIN_DELAY_MS = 20;
 
 function paletteToArray(palette) {
@@ -17,7 +17,7 @@ function paletteToArray(palette) {
   return out;
 }
 
-/** Amplia uma imagem indexada por um fator inteiro (vizinho mais próximo). */
+/** Upscales an indexed image by an integer factor (nearest neighbor). */
 export function scaleIndexed(pixels, width, height, scale) {
   if (scale === 1) return pixels;
   const outW = width * scale;
@@ -36,8 +36,8 @@ export function scaleIndexed(pixels, width, height, scale) {
 }
 
 /**
- * Junta frames muito curtos ao anterior e arredonda para a resolução do GIF
- * (10 ms), acumulando o erro para manter a duração total correta.
+ * Merges very short frames into the previous one and rounds to the GIF's
+ * resolution (10 ms), carrying the error so the total duration stays exact.
  */
 export function normalizeDurations(frames) {
   const kept = [];
@@ -61,7 +61,7 @@ export function normalizeDurations(frames) {
 }
 
 /**
- * @param {{width:number,height:number,frames:Array}} response resposta do motor
+ * @param {{width:number,height:number,frames:Array}} response engine response
  * @param {object} [opts]
  * @param {number} [opts.scale=2]
  * @returns {Buffer}
@@ -73,17 +73,17 @@ export function encodeGif(response, { scale = 2 } = {}) {
   const outW = width * scale;
   const outH = height * scale;
 
-  // A paleta do 1º frame vira a paleta global; frames com outra paleta
-  // (flash de dano, coleta de item...) levam uma paleta local.
+  // The 1st frame's palette becomes the global one; frames with another
+  // palette (damage flash, item pickup...) get a local palette.
   const globalPalette = frames[0].palette;
   frames.forEach((frame, i) => {
     const isLast = i === frames.length - 1;
     const usesGlobal = i > 0 && frame.palette.equals(globalPalette);
     gif.writeFrame(scaleIndexed(frame.pixels, width, height, scale), outW, outH, {
       palette: usesGlobal ? undefined : paletteToArray(frame.palette),
-      // O último frame fica parado: é o estado atual do jogo.
+      // The last frame stays on screen: it is the current game state.
       delay: isLast ? 0 : frame.durationMs,
-      repeat: -1, // toca uma vez, sem loop (só é lido no 1º frame)
+      repeat: -1, // play once, no loop (only read on the 1st frame)
     });
   });
 

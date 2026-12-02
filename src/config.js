@@ -1,3 +1,5 @@
+// Configuration from environment variables (and .env, when present).
+
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,9 +13,9 @@ if (existsSync(path.join(ROOT, '.env'))) {
 function int(name, fallback, min, max) {
   const raw = process.env[name];
   if (raw === undefined || raw === '') return fallback;
-  const n = Number.parseInt(raw, 10);
-  if (!Number.isFinite(n) || n < min || n > max) {
-    throw new Error(`${name} deve ser um inteiro entre ${min} e ${max} (recebido: ${raw})`);
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < min || n > max) {
+    throw new Error(`${name} must be an integer between ${min} and ${max} (got: ${raw})`);
   }
   return n;
 }
@@ -44,7 +46,7 @@ const IWAD_NAMES = {
   'freedm.wad': 'FreeDM',
 };
 
-/** IWADs disponíveis em WAD_DIR: [{ file, name, path }]. */
+/** IWADs available in WAD_DIR: [{ file, name, path }]. */
 export function listIwads(dir = config.wadDir) {
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
@@ -53,7 +55,7 @@ export function listIwads(dir = config.wadDir) {
     .map((f) => ({ file: f, name: IWAD_NAMES[f.toLowerCase()], path: path.join(dir, f) }));
 }
 
-/** Jogos com mapas MAPxx (Doom II e derivados) em vez de ExMy. */
+/** Games that use MAPxx maps (Doom II and friends) instead of ExMy. */
 export function usesMapNumbers(file) {
   return /^(doom2|plutonia|tnt|freedoom2|freedm)\.wad$/i.test(file);
 }

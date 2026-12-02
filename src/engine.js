@@ -1,17 +1,18 @@
-// Cliente do processo nativo do motor (engine/build/doom-engine).
-// Fala o protocolo descrito em engine/doomgeneric_discord.c.
+// Client for the native engine process (engine/build/doom-engine).
+// Speaks the protocol described in engine/doomgeneric_discord.c.
 
 import { spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { mkdir } from 'node:fs/promises';
 
 const MAGIC = Buffer.from('DGFR');
-const HEADER_SIZE = 12; // magic + u32 frames + u16 w + u16 h
+const HEADER_SIZE = 12; // magic + u32 frames + u16 width + u16 height
 const PALETTE_SIZE = 768;
+const MAX_TICS = 350; // same cap as the engine (10 s of game time)
 
 export class EngineExitedError extends Error {
   constructor(code, signal) {
-    super(`o motor encerrou (código ${code ?? '-'}, sinal ${signal ?? '-'})`);
+    super(`the engine exited (code ${code ?? '-'}, signal ${signal ?? '-'})`);
     this.name = 'EngineExitedError';
     this.code = code;
     this.signal = signal;
@@ -19,8 +20,8 @@ export class EngineExitedError extends Error {
 }
 
 /**
- * Parser incremental das respostas binárias do motor.
- * Cada resposta vira { width, height, frames: [{ durationMs, palette, pixels }] }.
+ * Incremental parser for the engine's binary responses.
+ * Each response becomes { width, height, frames: [{ durationMs, palette, pixels }] }.
  */
 export class FrameParser {
   constructor(onResponse) {
@@ -37,7 +38,7 @@ export class FrameParser {
       if (this.length < HEADER_SIZE) return;
       const head = this.#peek(HEADER_SIZE);
       if (!head.subarray(0, 4).equals(MAGIC)) {
-        throw new Error('protocolo do motor fora de sincronia');
+        throw new Error('engine protocol out of sync');
       }
       const count = head.readUInt32LE(4);
       const width = head.readUInt16LE(8);
@@ -69,7 +70,7 @@ export class FrameParser {
 
   #take(n) {
     const all = this.chunks.length === 1 ? this.chunks[0] : Buffer.concat(this.chunks);
-    const out = Buffer.from(all.subarray(0, n)); // cópia: desacopla do buffer de leitura
+    const out = Buffer.from(all.subarray(0, n)); // copy: detach from the read buffer
     const rest = all.subarray(n);
     this.chunks = rest.length ? [rest] : [];
     this.length = rest.length;
@@ -77,18 +78,20 @@ export class FrameParser {
   }
 }
 
-/** Remove tudo que não for ASCII imprimível (impede injeção de comandos no protocolo). */
+/** Drops anything that is not printable ASCII (prevents protocol command injection). */
 export function sanitizeText(text, maxLength = 64) {
   return String(text).replace(/[^\x20-\x7e]/g, '').slice(0, maxLength);
 }
 
+const clampTics = (tics) => Math.max(1, Math.min(MAX_TICS, Math.trunc(tics) || 1));
+
 export class DoomEngine extends EventEmitter {
   /**
    * @param {object} opts
-   * @param {string} opts.binary  caminho do executável do motor
-   * @param {string} opts.iwad    caminho do IWAD
-   * @param {string} opts.cwd     diretório de config/saves desta sessão
-   * @param {string[]} [opts.args] argumentos extras do Doom (-skill, -warp...)
+   * @param {string} opts.binary  path to the engine executable
+   * @param {string} opts.iwad    path to the IWAD
+   * @param {string} opts.cwd     config/save directory for this session
+   * @param {string[]} [opts.args] extra Doom arguments (-skill, -warp...)
    */
   constructor({ binary, iwad, cwd, args = [] }) {
     super();
@@ -101,7 +104,7 @@ export class DoomEngine extends EventEmitter {
     this.stderrTail = '';
   }
 
-  /** Inicia o processo e resolve com o primeiro frame (tela inicial). */
+  /** Starts the process and resolves with the first response (initial screen). */
   async start() {
     await mkdir(this.cwd, { recursive: true });
 
@@ -132,7 +135,7 @@ export class DoomEngine extends EventEmitter {
       this.stderrTail = (this.stderrTail + chunk.toString()).slice(-4000);
     });
 
-    this.proc.stdin.on('error', () => {}); // tratado pelo evento 'exit'
+    this.proc.stdin.on('error', () => {}); // handled by the 'exit' event
 
     this.proc.on('error', (err) => this.#fail(err));
     this.proc.on('exit', (code, signal) => {
@@ -160,21 +163,18 @@ export class DoomEngine extends EventEmitter {
   }
 
   /**
-   * Segura as teclas por `tics` tics (35 por segundo) e devolve os frames.
-   * @param {number[]} keys códigos de tecla do Doom (ver src/keys.js)
+   * Holds the keys for `tics` tics (35 per second) and returns the frames.
+   * @param {number[]} keys Doom key codes (see KEY in src/controls.js)
    */
   step(keys, tics, captureEvery = 2) {
-    const t = Math.max(1, Math.min(350, Math.trunc(tics)));
-    const every = Math.max(1, Math.trunc(captureEvery));
+    const every = Math.max(1, Math.trunc(captureEvery) || 1);
     const list = keys.filter((k) => Number.isInteger(k) && k > 0 && k < 256);
-    return this.#send(`STEP ${t} ${every} ${list.length ? list.join(',') : '-'}`);
+    return this.#send(`STEP ${clampTics(tics)} ${every} ${list.length ? list.join(',') : '-'}`);
   }
 
-  /** Digita um texto (cheats etc.) e roda `tics` tics. */
+  /** Types text (cheats etc.) and runs `tics` tics. */
   type(text, tics = 10) {
-    const clean = sanitizeText(text);
-    const t = Math.max(1, Math.min(350, Math.trunc(tics)));
-    return this.#send(`TYPE ${t} ${clean}`);
+    return this.#send(`TYPE ${clampTics(tics)} ${sanitizeText(text)}`);
   }
 
   stop() {

@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# Baixa os IWADs livres do Freedoom (licença BSD) para wads/.
+# Downloads the free Freedoom IWADs (BSD license) into wads/.
 set -eu
 VERSION="${FREEDOOM_VERSION:-0.13.0}"
 DIR="$(cd "$(dirname "$0")/.." && pwd)/wads"
@@ -12,4 +12,4 @@ curl -fsSL -o "$TMP/freedoom.zip" \
 unzip -q -o "$TMP/freedoom.zip" -d "$TMP"
 cp "$TMP/freedoom-${VERSION}/freedoom1.wad" "$TMP/freedoom-${VERSION}/freedoom2.wad" "$DIR/"
 cp "$TMP/freedoom-${VERSION}/COPYING.txt" "$DIR/FREEDOOM-COPYING.txt"
-echo "Freedoom ${VERSION} instalado em $DIR"
+echo "Freedoom ${VERSION} installed in $DIR"

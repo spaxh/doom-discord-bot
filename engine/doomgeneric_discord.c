@@ -1,28 +1,28 @@
 /*
- * doomgeneric_discord.c - backend "headless" do doomgeneric para o bot.
+ * doomgeneric_discord.c - headless doomgeneric backend for the bot.
  *
- * O motor do Doom roda nativamente (C compilado) e é controlado por um
- * protocolo simples via pipes:
+ * The Doom engine runs natively (compiled C) and is driven by a simple
+ * protocol over pipes:
  *
- *   stdin  (texto, uma linha por comando)
- *     STEP <tics> <intervalo> <teclas>   segura <teclas> por <tics> tics
- *                                        (35 tics = 1s) e captura um frame
- *                                        a cada <intervalo> tics.
- *                                        <teclas> = lista separada por vírgula
- *                                        de códigos numéricos, ou "-".
- *     TYPE <tics> <texto>                digita <texto> (cheats, nomes de save)
- *     QUIT                               encerra o processo.
+ *   stdin  (text, one command per line)
+ *     STEP <tics> <interval> <keys>      holds <keys> for <tics> tics
+ *                                        (35 tics = 1 s) and captures a frame
+ *                                        every <interval> tics.
+ *                                        <keys> = comma-separated list of
+ *                                        numeric key codes, or "-".
+ *     TYPE <tics> <text>                 types <text> (cheats, save names)
+ *     QUIT                               exits the process.
  *
- *   stdout (binário, uma resposta por comando)
- *     "DGFR" u32 nframes u16 largura u16 altura
- *     e para cada frame: u16 duração_ms, 768 bytes de paleta RGB,
- *                        largura*altura índices de cor (8 bits).
+ *   stdout (binary, one response per command)
+ *     "DGFR" u32 nframes u16 width u16 height
+ *     then, for each frame: u16 duration_ms, 768-byte RGB palette,
+ *                           width*height color indices (8 bits).
  *
- * O stdout original é reservado para o protocolo; qualquer printf() do
- * motor é redirecionado para stderr.
+ * The original stdout is reserved for the protocol; any printf() from the
+ * engine is redirected to stderr.
  *
- * O tempo é um relógio virtual: o jogo só avança quando o bot manda um
- * comando, então cada sessão é determinística e não gasta CPU parada.
+ * Time is a virtual clock: the game only advances when the bot sends a
+ * command, so each session is deterministic and uses no CPU while idle.
  */
 
 #include "doomgeneric.h"
@@ -44,10 +44,10 @@
 #define FRAME_PIXELS (DOOMGENERIC_RESX * DOOMGENERIC_RESY)
 
 /* ---------------------------------------------------------------------- */
-/* Relógio virtual                                                        */
+/* Virtual clock                                                          */
 /* ---------------------------------------------------------------------- */
 
-/* Começa em 1: i_timer.c trata basetime == 0 como "não inicializado". */
+/* Starts at 1: i_timer.c treats basetime == 0 as "not initialized". */
 static uint32_t s_ClockMs = 1;
 
 void DG_SleepMs(uint32_t ms)
@@ -56,10 +56,10 @@ void DG_SleepMs(uint32_t ms)
 }
 
 /*
- * Cada leitura do relógio custa 1 ms virtual. Isso garante progresso nos
- * laços de espera ativa do motor que não chamam I_Sleep (ex.: o efeito
- * "melt" de transição de tela em D_Display), sem alterar a duração dos
- * tics, já que a lógica do jogo é discreta em 1/35 s.
+ * Every clock read costs 1 virtual ms. This guarantees progress in the
+ * engine's busy-wait loops that never call I_Sleep (e.g. the screen "melt"
+ * transition in D_Display) without changing the length of a tic, since the
+ * game logic is discrete in steps of 1/35 s.
  */
 uint32_t DG_GetTicksMs(void)
 {
@@ -67,7 +67,7 @@ uint32_t DG_GetTicksMs(void)
 }
 
 /* ---------------------------------------------------------------------- */
-/* Teclado                                                                */
+/* Keyboard                                                               */
 /* ---------------------------------------------------------------------- */
 
 static uint16_t s_KeyQueue[KEYQUEUE_SIZE];
@@ -80,7 +80,7 @@ static void PushKey(int pressed, unsigned char key)
 
     if (next == s_KeyRead)
     {
-        return; /* fila cheia: descarta (nunca deve acontecer na prática) */
+        return; /* queue full: drop (should never happen in practice) */
     }
 
     s_KeyQueue[s_KeyWrite] = (uint16_t)((pressed ? 1 : 0) << 8 | key);
@@ -103,7 +103,7 @@ int DG_GetKey(int *pressed, unsigned char *key)
 }
 
 /* ---------------------------------------------------------------------- */
-/* Vídeo e captura de frames                                              */
+/* Video and frame capture                                                */
 /* ---------------------------------------------------------------------- */
 
 typedef struct
@@ -118,7 +118,7 @@ static int s_FrameCount = 0;
 static int s_Capturing = 0;
 static uint32_t s_CaptureIntervalMs = 0;
 static uint32_t s_NextCaptureMs = 0;
-static frame_t s_LastFrame; /* último frame desenhado, sempre atualizado */
+static frame_t s_LastFrame; /* last frame drawn, always up to date */
 static int s_HaveLastFrame = 0;
 
 static void CopyCurrentFrame(frame_t *dst)
@@ -143,7 +143,7 @@ void DG_Init(void)
 
     if (s_Frames == NULL)
     {
-        fprintf(stderr, "doom-discord: sem memória para frames\n");
+        fprintf(stderr, "doom-discord: out of memory for frames\n");
         exit(1);
     }
 }
@@ -173,7 +173,7 @@ void DG_SetWindowTitle(const char *title)
 }
 
 /* ---------------------------------------------------------------------- */
-/* Protocolo                                                              */
+/* Protocol                                                               */
 /* ---------------------------------------------------------------------- */
 
 static FILE *s_Proto = NULL;
@@ -194,7 +194,7 @@ static void SendFrames(uint32_t end_ms)
 {
     int i;
 
-    /* O último frame enviado é sempre o estado atual da tela. */
+    /* The last frame sent is always the current screen. */
     if (s_HaveLastFrame)
     {
         if (s_FrameCount == 0)
@@ -205,7 +205,7 @@ static void SendFrames(uint32_t end_ms)
         {
             if (s_FrameCount == MAX_FRAMES)
             {
-                --s_FrameCount; /* substitui o último capturado */
+                --s_FrameCount; /* replace the last captured one */
             }
             s_Frames[s_FrameCount++] = s_LastFrame;
         }
@@ -241,7 +241,7 @@ static uint32_t TicsToMs(int tics)
     return (uint32_t)(((uint64_t)tics * 1000 + TICRATE_HZ - 1) / TICRATE_HZ);
 }
 
-/* Roda o motor até o relógio virtual avançar <tics> tics. */
+/* Runs the engine until the virtual clock advances <tics> tics. */
 static void RunTics(int tics)
 {
     uint32_t target = s_ClockMs + TicsToMs(tics);
@@ -371,11 +371,11 @@ int main(int argc, char **argv)
     char line[1024];
     int proto_fd;
 
-    /* Separa o canal do protocolo da saída de texto do motor. */
+    /* Split the protocol channel from the engine's text output. */
     proto_fd = dup(STDOUT_FILENO);
     if (proto_fd < 0 || dup2(STDERR_FILENO, STDOUT_FILENO) < 0)
     {
-        fprintf(stderr, "doom-discord: falha ao preparar stdout: %s\n",
+        fprintf(stderr, "doom-discord: failed to set up stdout: %s\n",
                 strerror(errno));
         return 1;
     }
@@ -389,7 +389,7 @@ int main(int argc, char **argv)
 
     doomgeneric_Create(argc, argv);
 
-    /* Resposta inicial: estado após a inicialização (tela título). */
+    /* Initial response: state after startup (title screen). */
     BeginCapture(1);
     RunTics(1);
     EndCapture();
@@ -424,8 +424,8 @@ int main(int argc, char **argv)
         }
         else
         {
-            fprintf(stderr, "doom-discord: comando desconhecido: %s\n", cmd);
-            /* Mantém o protocolo sincronizado: responde com o frame atual. */
+            fprintf(stderr, "doom-discord: unknown command: %s\n", cmd);
+            /* Keep the protocol in sync: reply with the current frame. */
             BeginCapture(1);
             EndCapture();
         }
