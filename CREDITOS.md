@@ -69,6 +69,8 @@ Tudo abaixo foi escrito para este projeto:
 | `src/config.js`, `src/index.js`, `src/deploy-commands.js` | Configuração, inicialização e registro dos comandos. |
 | `scripts/fetch-freedoom.sh` | Baixa o Freedoom. |
 | `scripts/smoke-test.js`, `test/*.test.js` | Testes. |
+| `scripts/make-demo.js` | Grava o GIF de demonstração do README (`docs/demo.gif`). |
+| `deploy/doom-discord.service` | Serviço de usuário do systemd. |
 | `Dockerfile`, `README.md`, `README.pt-BR.md`, `.env.example` | Empacotamento e documentação. |
 | `.github/workflows/ci.yml`, `eslint.config.js` | CI (lint, build do motor, testes, smoke test e build do Docker) e configuração do lint. |
 

@@ -22,7 +22,8 @@
     "start": "node src/index.js",
     "smoke": "node scripts/smoke-test.js",
     "test": "node --test test/*.test.js",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "demo": "node scripts/make-demo.js"
   },
   "dependencies": {
     "discord.js": "^14.28.1",

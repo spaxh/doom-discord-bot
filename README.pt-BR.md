@@ -2,6 +2,8 @@
 
 [English](README.md) · **Português**
 
+<p align="center"><img src="docs/demo.gif" alt="Freedoom E1M1 jogado pelos botões do bot" width="640"></p>
+
 Bot de Discord que roda **o motor original do Doom**, compilado nativamente
 em C, e transmite o jogo como GIF animado com controles por botões.
 
@@ -73,10 +75,16 @@ escopos `bot` e `applications.commands`. Ele só precisa das permissões
 *Send Messages*, *Embed Links* e *Attach Files*. Nenhum intent privilegiado é
 necessário.
 
+### Como serviço (Linux)
+
+O [`deploy/doom-discord.service`](deploy/doom-discord.service) é um serviço de
+usuário do systemd que liga o bot junto com o computador e o reinicia se cair.
+O passo a passo está nos comentários no topo do arquivo.
+
 ### Com Docker
 
 ```bash
-docker build -t doom-discord . && docker run -d --env-file .env -v doom-data:/app/data doom-discord
+docker build -t doom-discord . && docker run -d --restart unless-stopped --env-file .env -v doom-data:/app/data doom-discord
 ```
 
 O build compila o motor e baixa o Freedoom. Rode `npm run deploy-commands`
@@ -138,6 +146,12 @@ npm run smoke
 ```
 
 Joga uma sequência de ações sem Discord e salva os GIFs em `out/`.
+
+```bash
+npm run demo
+```
+
+Grava o GIF de demonstração do README em `docs/demo.gif`.
 
 Veja o [CONTRIBUTING.md](CONTRIBUTING.md) (em inglês) para enviar mudanças,
 inclusive como adicionar um idioma.

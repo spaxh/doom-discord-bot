@@ -64,9 +64,10 @@ export function normalizeDurations(frames) {
  * @param {{width:number,height:number,frames:Array}} response engine response
  * @param {object} [opts]
  * @param {number} [opts.scale=2]
+ * @param {boolean} [opts.loop=false] loop forever (pausing on the last frame) instead of playing once
  * @returns {Buffer}
  */
-export function encodeGif(response, { scale = 2 } = {}) {
+export function encodeGif(response, { scale = 2, loop = false } = {}) {
   const { width, height } = response;
   const frames = normalizeDurations(response.frames);
   const gif = GIFEncoder();
@@ -82,8 +83,8 @@ export function encodeGif(response, { scale = 2 } = {}) {
     gif.writeFrame(scaleIndexed(frame.pixels, width, height, scale), outW, outH, {
       palette: usesGlobal ? undefined : paletteToArray(frame.palette),
       // The last frame stays on screen: it is the current game state.
-      delay: isLast ? 0 : frame.durationMs,
-      repeat: -1, // play once, no loop (only read on the 1st frame)
+      delay: isLast ? (loop ? 1500 : 0) : frame.durationMs,
+      repeat: loop ? 0 : -1, // 0 = loop forever, -1 = play once (only read on the 1st frame)
     });
   });
 

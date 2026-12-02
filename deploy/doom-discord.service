@@ -1,0 +1,29 @@
+# systemd user service: starts the bot at boot and restarts it if it crashes.
+#
+#   cp deploy/doom-discord.service ~/.config/systemd/user/
+#   (edit WorkingDirectory below if the project lives elsewhere)
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now doom-discord
+#   loginctl enable-linger "$USER"   # keep it running while logged out
+#
+# Logs: journalctl --user -u doom-discord -f
+
+[Unit]
+Description=doom-discord-bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/doom-discord-bot
+# Login shell so Node.js from nvm/fnm/asdf is on PATH.
+ExecStart=/usr/bin/env bash -lc 'exec node src/index.js'
+Restart=always
+RestartSec=10
+# The bot ends every game (engine process) on SIGTERM.
+KillSignal=SIGTERM
+TimeoutStopSec=15
+Environment=NODE_ENV=production
+
+[Install]
+WantedBy=default.target
