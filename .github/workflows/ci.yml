@@ -29,7 +29,7 @@ jobs:
       - run: npm run build:engine
 
       - name: Cache Freedoom
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: wads/*.wad
           key: freedoom-0.13.0
