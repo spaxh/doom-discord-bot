@@ -7,6 +7,10 @@ updates:
     groups:
       dev-dependencies:
         dependency-type: development
+    ignore:
+      # Stay on the undici major that discord.js uses (and that supports Node 20).
+      - dependency-name: undici
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
