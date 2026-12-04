@@ -153,7 +153,7 @@ npm run demo
 Records the README demo GIF into `docs/demo.gif`.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for how to send changes, including how
-to add a language.
+to add a language. Security problems: see [SECURITY.md](SECURITY.md).
 
 ### Engine protocol
 

@@ -47,6 +47,7 @@ CI runs the same steps on Node.js 20 and 22, plus a Docker build.
 - **Never commit** `.env`, tokens, commercial IWADs (`doom.wad`, `doom2.wad`…)
   or anything under `data/`.
 - Small, focused pull requests are easier to review.
+- Security problems: see [SECURITY.md](SECURITY.md), don't open a public issue.
 
 ## Adding a language
 

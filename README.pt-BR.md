@@ -154,7 +154,8 @@ npm run demo
 Grava o GIF de demonstração do README em `docs/demo.gif`.
 
 Veja o [CONTRIBUTING.md](CONTRIBUTING.md) (em inglês) para enviar mudanças,
-inclusive como adicionar um idioma.
+inclusive como adicionar um idioma. Problemas de segurança: veja o
+[SECURITY.md](SECURITY.md).
 
 O protocolo entre o bot e o motor está descrito no [README em inglês](README.md#engine-protocol)
 e no cabeçalho de [`engine/doomgeneric_discord.c`](engine/doomgeneric_discord.c).

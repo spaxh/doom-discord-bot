@@ -1,0 +1,40 @@
+name: Bug report
+description: Something doesn't work as expected · Algo não funciona como deveria
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? · O que aconteceu?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce · Como reproduzir
+      placeholder: |
+        1. /doom play map:E1M1
+        2. Press Forward
+        3. ...
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit · Versão ou commit
+      placeholder: v1.0.0
+  - type: dropdown
+    id: setup
+    attributes:
+      label: How do you run the bot? · Como você roda o bot?
+      options: [npm start, systemd service, Docker, Other]
+  - type: input
+    id: env
+    attributes:
+      label: OS, Node.js version and IWAD · Sistema, versão do Node.js e IWAD
+      placeholder: Ubuntu 24.04, Node 22, freedoom1.wad
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Bot output around the error. Remove your token if it appears.
+      render: text
